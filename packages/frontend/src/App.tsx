@@ -15,7 +15,7 @@ import { renderingStateSelectors, renderingStateSlice } from './pages/rendering/
 import { RenderingPanel } from './pages/rendering/RenderingPanel';
 import { ScenePanel } from './pages/scene/ScenePanel';
 import { sceneStateSelectors, sceneStateSlice } from './pages/scene/scene';
-import type { DevtoolMessage, DevtoolState, DevtoolStateSelectors } from './types';
+import type { DevtoolMessage, DevtoolState, DevtoolStateSelectors, PanelHost } from './types';
 
 const tabComponents = {
   Scene: <ScenePanel />,
@@ -67,8 +67,10 @@ export const useDevtoolStore = createSelectors(
 interface AppProps {
   bridge: BridgeFn;
   chromeProxy: typeof chrome;
+  /** Lets the host decide what happens with messages, e.g. to inspect a frame other than the top one */
+  host?: PanelHost;
 }
-const App: React.FC<AppProps> = ({ bridge, chromeProxy }) => {
+const App: React.FC<AppProps> = ({ bridge, chromeProxy, host }) => {
   const setActive = useDevtoolStore.use.setActive();
   const setChromeProxy = useDevtoolStore.use.setChromeProxy();
   const setVersion = useDevtoolStore.use.setVersion();
@@ -93,6 +95,18 @@ const App: React.FC<AppProps> = ({ bridge, chromeProxy }) => {
     bridge(`window.__PIXI_DEVTOOLS_WRAPPER__?.scene.overlay.enableHighlight(true)`);
 
     devToolsConnection.onMessage.addListener((message) => {
+      const action = host?.onMessage?.(message) ?? 'pass';
+      if (action === 'ignore') return;
+      if (action === 'retarget') {
+        // the frame we inspect changed (or was found), start over with it
+        reset();
+        setActive(true);
+        bridge('window.__PIXI_DEVTOOLS_WRAPPER__.inject()');
+        bridge(`window.__PIXI_DEVTOOLS_WRAPPER__?.scene.overlay.enableHighlight(true)`);
+        // an 'inactive' message is what moved us to another frame, which is still active
+        if ((message.method as DevtoolMessage) === 'pixi-inactive') return;
+      }
+
       switch (message.method as DevtoolMessage) {
         case 'devtool:panelShown':
           {
@@ -150,9 +164,12 @@ const App: React.FC<AppProps> = ({ bridge, chromeProxy }) => {
         }
       }
     });
+
+    host?.onConnect?.();
   }, [
     bridge,
     chromeProxy,
+    host,
     setChromeProxy,
     setActive,
     setBridge,

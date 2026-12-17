@@ -12,7 +12,9 @@
       "matches": ["http://*/*", "https://*/*", "<all_urls>"],
       "js": ["content/index.ts"],
       "css": ["contentStyle.css"],
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
     }
   ],
   "background": {
@@ -24,7 +26,7 @@
     "48": "pixi-icon-active-48.png",
     "128": "pixi-icon-active-128.png"
   },
-  "permissions": ["activeTab"],
+  "permissions": ["activeTab", "scripting"],
   "devtools_page": "devtools/pixi-index.html",
   "web_accessible_resources": [
     {

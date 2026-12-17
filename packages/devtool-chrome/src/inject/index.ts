@@ -1,5 +1,6 @@
 // Note: this file is compiled to `dist/content-inject/index.js` and is used by the content script
 
+import { PixiDevtools } from '@devtool/backend/pixi';
 import { pollPixi } from '@devtool/backend/utils/poller';
 import { DevtoolMessage } from '@devtool/frontend/types';
 import { convertPostMessage } from '../messageUtils';
@@ -46,3 +47,12 @@ const inject = () => {
 inject();
 
 pollPixi(attach);
+
+// The poller above gives up after a few seconds, and the panel may not have been open when we announced ourselves.
+// When the panel asks (via the content script), announce this frame again if it is running PixiJS.
+window.addEventListener('message', (event) => {
+  if (event.source !== window || event.data?.method !== DevtoolMessage.probe) return;
+  if (PixiDevtools.isPixiActive === DevtoolMessage.active) {
+    attach();
+  }
+});

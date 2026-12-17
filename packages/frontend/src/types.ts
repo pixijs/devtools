@@ -16,6 +16,25 @@ export enum DevtoolMessage {
   pageReload = 'devtool:pageReload',
 
   overlayStateUpdate = 'pixi-overlay-state-update',
+
+  /** Asks every frame of the inspected tab to re-announce itself if it is running PixiJS */
+  probe = 'devtool:probe',
+}
+
+/**
+ * What the host (e.g. the chrome extension panel) wants the App to do with a message it has just inspected.
+ * - `pass`: handle the message as usual
+ * - `ignore`: drop the message (e.g. it came from a frame that is not being inspected)
+ * - `retarget`: the inspected frame changed, reset the state and hook into the new frame
+ */
+export type HostMessageAction = 'pass' | 'ignore' | 'retarget';
+
+/** Optional hooks the host of the App can provide, e.g. to choose which frame of the page the bridge talks to */
+export interface PanelHost {
+  /** Called once the App is connected and listening for messages */
+  onConnect?: () => void;
+  /** Called with every message from the page, before the App handles it */
+  onMessage?: (message: { method: string; frameId?: number; frameUrl?: string }) => HostMessageAction;
 }
 
 export type SceneGraphEntry = {
